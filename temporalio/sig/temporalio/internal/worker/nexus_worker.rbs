@@ -2,12 +2,17 @@ module Temporalio
   module Internal
     module Worker
       class NexusWorker
+        @tasks_mutex: Mutex
+        @tasks_complete: ConditionVariable
+        @tasks: Hash[String, Proc]
+        def finish_task: (String token) -> void
+        def wait_all_complete: () -> void
         @worker: Temporalio::Worker
         @services: Hash[String, NexusRPC::ServiceHandler]
         def initialize: (Temporalio::Worker worker) -> void
         def handle_task: (String bytes) -> void
-        def execute_task: (String bytes) -> void
-        def dispatch: (Api::Nexus::V1::Request request) -> Api::Nexus::V1::Response
+        def execute_task: (String bytes, ?Cancellation cancellation) -> void
+        def dispatch: (Api::Nexus::V1::Request request, ?Cancellation cancellation) -> Api::Nexus::V1::Response
       end
     end
   end

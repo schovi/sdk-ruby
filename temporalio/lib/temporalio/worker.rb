@@ -728,6 +728,7 @@ module Temporalio
     # @!visibility private
     def _wait_all_complete
       @activity_worker&.wait_all_complete
+      @nexus_worker&.wait_all_complete
     end
 
     # @!visibility private
