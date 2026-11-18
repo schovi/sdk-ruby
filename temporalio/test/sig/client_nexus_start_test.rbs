@@ -1,0 +1,3 @@
+class ClientNexusStartTest < Test
+  def capture_start: (**untyped options) -> Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest
+end

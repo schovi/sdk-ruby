@@ -81,7 +81,9 @@ module Temporalio
 
         def start_workflow(input)
           req = Api::WorkflowService::V1::StartWorkflowExecutionRequest.new(
-            request_id: SecureRandom.uuid,
+            request_id: input.request_id || SecureRandom.uuid,
+            completion_callbacks: input.completion_callbacks,
+            links: input.links,
             namespace: @client.namespace,
             workflow_type: Api::Common::V1::WorkflowType.new(name: input.workflow),
             workflow_id: input.workflow_id,

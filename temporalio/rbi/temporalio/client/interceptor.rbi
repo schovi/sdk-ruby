@@ -6,6 +6,15 @@ module Temporalio::Client::Interceptor
 end
 
 class Temporalio::Client::Interceptor::StartWorkflowInput < ::Data
+  sig { returns(T::Array[Temporalio::Api::Common::V1::Callback]) }
+  def completion_callbacks; end
+
+  sig { returns(T::Array[Temporalio::Api::Common::V1::Link]) }
+  def links; end
+
+  sig { returns(T.nilable(String)) }
+  def request_id; end
+
   sig { returns(String) }
   def workflow; end
 

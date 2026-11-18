@@ -19,6 +19,9 @@ module Temporalio
 
       # Input for {Outbound.start_workflow}.
       StartWorkflowInput = Data.define(
+        :completion_callbacks,
+        :links,
+        :request_id,
         :workflow,
         :args,
         :workflow_id,

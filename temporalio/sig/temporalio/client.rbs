@@ -98,6 +98,9 @@ module Temporalio
       ?priority: Priority,
       ?arg_hints: Array[Object]?,
       ?result_hint: Object?,
+      ?completion_callbacks: Array[Api::Common::V1::Callback],
+      ?links: Array[Api::Common::V1::Link],
+      ?request_id: String?,
       ?rpc_options: RPCOptions?
     ) -> WorkflowHandle
 
