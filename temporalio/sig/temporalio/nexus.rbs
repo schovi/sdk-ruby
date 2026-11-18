@@ -1,0 +1,10 @@
+module Temporalio::Nexus
+  class WorkflowRunOperationHandler < NexusRPC::OperationHandler[untyped, untyped]
+    @client: Temporalio::Client
+    @workflow: singleton(Temporalio::Workflow::Definition) | String
+    @task_queue: String
+    def initialize: (client: Temporalio::Client, workflow: singleton(Temporalio::Workflow::Definition) | String, task_queue: String) -> void
+    def start: (NexusRPC::StartOperationContext context, untyped input) -> NexusRPC::StartOperationResultAsync
+    def cancel: (NexusRPC::CancelOperationContext context, String token) -> nil
+  end
+end

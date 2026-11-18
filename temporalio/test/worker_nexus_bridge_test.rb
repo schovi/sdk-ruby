@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'temporalio/internal/bridge/api/nexus/nexus'
+require 'temporalio/nexus'
 require 'temporalio/worker'
 require 'temporalio/workflow'
 require 'test'
@@ -12,6 +13,76 @@ class WorkerNexusBridgeTest < Test
         'echo', input, schedule_to_close_timeout: 20
       )
     end
+  end
+
+  class BackingWorkflow < Temporalio::Workflow::Definition
+    def execute(input)
+      input
+    end
+  end
+
+  def test_workflow_handler_callback
+    task_queue = "nexus-#{SecureRandom.uuid}"
+    endpoint = env.server.create_nexus_endpoint(name: task_queue, task_queue:)
+    service = NexusRPC::ServiceHandler.new(
+      definition: NexusRPC::ServiceDefinition.new(
+        name: 'echo', operations: [NexusRPC::OperationDefinition.new(name: 'echo')]
+      ), handlers: { 'echo' => Temporalio::Nexus::WorkflowRunOperationHandler.new(
+        client: env.client, workflow: BackingWorkflow, task_queue:
+      ) }
+    )
+    worker = Temporalio::Worker.new(client: env.client, task_queue:, workflows: [BackingWorkflow],
+                                    nexus_services: [service])
+    worker.run do
+      assert_equal 'callback result', execute_workflow(EchoWorkflow, task_queue, 'callback result')
+    end
+  ensure
+    env.server.delete_nexus_endpoint(endpoint) if endpoint
+  end
+
+  class CancelBackingWorkflow < Temporalio::Workflow::Definition
+    def execute(_input)
+      Temporalio::Workflow.wait_condition { false }
+    end
+  end
+
+  class CancelOperationWorkflow < Temporalio::Workflow::Definition
+    def execute(endpoint)
+      cancellation, cancel = Temporalio::Cancellation.new
+      handle = Temporalio::Workflow.create_nexus_client(endpoint:, service: 'echo').start_operation(
+        'echo', 'cancel', schedule_to_close_timeout: 20, cancellation:
+      )
+      cancel.call
+      handle.result
+    end
+  end
+
+  def test_workflow_handler_cancellation
+    task_queue = "nexus-#{SecureRandom.uuid}"
+    endpoint = env.server.create_nexus_endpoint(name: task_queue, task_queue:)
+    handler = Temporalio::Nexus::WorkflowRunOperationHandler.new(
+      client: env.client, workflow: CancelBackingWorkflow, task_queue:
+    )
+    service = NexusRPC::ServiceHandler.new(
+      definition: NexusRPC::ServiceDefinition.new(
+        name: 'echo', operations: [NexusRPC::OperationDefinition.new(name: 'echo')]
+      ), handlers: { 'echo' => handler }
+    )
+    worker = Temporalio::Worker.new(client: env.client, task_queue:, workflows: [CancelBackingWorkflow],
+                                    nexus_services: [service])
+    worker.run do
+      error = assert_raises(Temporalio::Error::WorkflowFailedError) do
+        execute_workflow(CancelOperationWorkflow, task_queue)
+      end
+      assert_instance_of Temporalio::Error::NexusOperationError, error.cause
+      assert_instance_of Temporalio::Error::CanceledError, error.cause.cause
+      token = Temporalio::Internal::Nexus::WorkflowToken.encode(namespace: env.client.namespace,
+                                                                workflow_id: SecureRandom.uuid)
+      assert_nil handler.cancel(NexusRPC::CancelOperationContext.new(service: 'echo', operation: 'echo'), token)
+      assert_nil handler.cancel(NexusRPC::CancelOperationContext.new(service: 'echo', operation: 'echo'), token)
+    end
+  ensure
+    env.server.delete_nexus_endpoint(endpoint) if endpoint
   end
 
   class AsyncHandler < NexusRPC::OperationHandler

@@ -1,0 +1,6 @@
+module Temporalio::Internal::Nexus
+  module WorkflowToken
+    def self.encode: (namespace: String, workflow_id: String) -> String
+    def self.decode: (String token) -> Hash[String, untyped]
+  end
+end
