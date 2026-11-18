@@ -23,6 +23,7 @@ if ENV['TEMPORAL_SORBET_RUNTIME_CHECK']
   require 'temporalio/contrib/aws/s3_driver/aws_sdk_s3_storage_driver_client'
   require 'temporalio/contrib/open_telemetry'
   require 'temporalio/converters/payload_codec'
+  require 'temporalio/nexus'
   require 'temporalio/simple_plugin'
   require 'temporalio/worker/interceptor'
   require 'temporalio/worker/workflow_replayer'
