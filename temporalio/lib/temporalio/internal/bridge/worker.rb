@@ -95,6 +95,13 @@ module Temporalio
           raise result if result.is_a?(Exception)
         end
 
+        def complete_nexus_task(proto)
+          queue = Queue.new
+          async_complete_nexus_task(proto.to_proto, queue)
+          result = queue.pop
+          raise result.first if result.first.is_a?(Exception)
+        end
+
         def complete_activity_task_in_background(proto)
           queue = Queue.new
           # TODO(cretz): Log error on this somehow?
