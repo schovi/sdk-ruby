@@ -2,6 +2,12 @@ module Temporalio
   module Internal
     module Worker
       class NexusWorker
+        class HandlerInbound
+          @handler: NexusRPC::_OperationHandler[Object?, Object?]
+          def initialize: (NexusRPC::_OperationHandler[Object?, Object?] handler) -> void
+          include Temporalio::Worker::Interceptor::Nexus::_Inbound
+        end
+
         @tasks_mutex: Mutex
         @tasks_complete: ConditionVariable
         @tasks: Hash[String, Proc]

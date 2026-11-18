@@ -514,3 +514,46 @@ class Temporalio::Worker::Interceptor::Workflow::Outbound
   sig { params(input: Temporalio::Worker::Interceptor::Workflow::StartNexusOperationInput).returns(Temporalio::Workflow::NexusOperationHandle) }
   def start_nexus_operation(input); end
 end
+
+module Temporalio::Worker::Interceptor::Nexus
+  extend T::Sig
+
+  sig { params(next_interceptor: T.any(Temporalio::Worker::Interceptor::Nexus::Inbound, Temporalio::Internal::Worker::NexusWorker::HandlerInbound)).returns(T.any(Temporalio::Worker::Interceptor::Nexus::Inbound, Temporalio::Internal::Worker::NexusWorker::HandlerInbound)) }
+  def intercept_nexus(next_interceptor); end
+end
+
+class Temporalio::Worker::Interceptor::Nexus::StartOperationInput < ::Data
+  extend T::Sig
+
+  sig { returns(NexusRPC::StartOperationContext) }
+  def context; end
+
+  sig { returns(T.nilable(Object)) }
+  def input; end
+end
+
+class Temporalio::Worker::Interceptor::Nexus::CancelOperationInput < ::Data
+  extend T::Sig
+
+  sig { returns(NexusRPC::CancelOperationContext) }
+  def context; end
+
+  sig { returns(String) }
+  def operation_token; end
+end
+
+class Temporalio::Worker::Interceptor::Nexus::Inbound
+  extend T::Sig
+
+  sig { returns(T.any(Temporalio::Worker::Interceptor::Nexus::Inbound, Temporalio::Internal::Worker::NexusWorker::HandlerInbound)) }
+  attr_reader :next_interceptor
+
+  sig { params(next_interceptor: T.any(Temporalio::Worker::Interceptor::Nexus::Inbound, Temporalio::Internal::Worker::NexusWorker::HandlerInbound)).void }
+  def initialize(next_interceptor); end
+
+  sig { params(input: Temporalio::Worker::Interceptor::Nexus::StartOperationInput).returns(T.any(NexusRPC::StartOperationResultSync, NexusRPC::StartOperationResultAsync)) }
+  def start_operation(input); end
+
+  sig { params(input: Temporalio::Worker::Interceptor::Nexus::CancelOperationInput).void }
+  def cancel_operation(input); end
+end

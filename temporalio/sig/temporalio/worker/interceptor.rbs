@@ -1,6 +1,33 @@
 module Temporalio
   class Worker
     module Interceptor
+      module Nexus
+        interface _Inbound
+          def start_operation: (StartOperationInput input) -> (NexusRPC::StartOperationResultSync[Object?] | NexusRPC::StartOperationResultAsync)
+          def cancel_operation: (CancelOperationInput input) -> void
+        end
+
+        def intercept_nexus: (_Inbound next_interceptor) -> _Inbound
+
+        class StartOperationInput
+          attr_reader context: NexusRPC::StartOperationContext
+          attr_reader input: Object?
+          def initialize: (context: NexusRPC::StartOperationContext, input: Object?) -> void
+        end
+
+        class CancelOperationInput
+          attr_reader context: NexusRPC::CancelOperationContext
+          attr_reader operation_token: String
+          def initialize: (context: NexusRPC::CancelOperationContext, operation_token: String) -> void
+        end
+
+        class Inbound
+          include _Inbound
+          attr_reader next_interceptor: _Inbound
+          def initialize: (_Inbound next_interceptor) -> void
+        end
+      end
+
       module Activity
         def intercept_activity: (Inbound next_interceptor) -> Inbound
 

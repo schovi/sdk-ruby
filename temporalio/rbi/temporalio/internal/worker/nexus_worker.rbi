@@ -21,3 +21,16 @@ class Temporalio::Internal::Worker::NexusWorker
   sig { params(request: Temporalio::Api::Nexus::V1::Request, cancellation: Temporalio::Cancellation).returns(Temporalio::Api::Nexus::V1::Response) }
   def dispatch(request, cancellation = Temporalio::Cancellation.new); end
 end
+
+class Temporalio::Internal::Worker::NexusWorker::HandlerInbound
+  extend T::Sig
+
+  sig { params(handler: NexusRPC::OperationHandler).void }
+  def initialize(handler); end
+
+  sig { params(input: Temporalio::Worker::Interceptor::Nexus::StartOperationInput).returns(T.any(NexusRPC::StartOperationResultSync, NexusRPC::StartOperationResultAsync)) }
+  def start_operation(input); end
+
+  sig { params(input: Temporalio::Worker::Interceptor::Nexus::CancelOperationInput).void }
+  def cancel_operation(input); end
+end

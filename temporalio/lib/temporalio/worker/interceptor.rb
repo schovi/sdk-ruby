@@ -3,6 +3,45 @@
 module Temporalio
   class Worker
     module Interceptor
+      # Experimental inbound Nexus operation hooks. Each request creates a new chain.
+      # Include this module and override {intercept_nexus} to wrap {Nexus::Inbound}.
+      # Hooks receive decoded inputs and preserve handler results and exceptions.
+      module Nexus
+        # @param next_interceptor [Inbound] Next interceptor.
+        # @return [Inbound] Request interceptor.
+        def intercept_nexus(next_interceptor)
+          next_interceptor
+        end
+
+        # Input for {Inbound.start_operation}.
+        StartOperationInput = Data.define(:context, :input)
+        # Input for {Inbound.cancel_operation}.
+        CancelOperationInput = Data.define(:context, :operation_token)
+
+        # Wraps Nexus handler calls and preserves their results and exceptions.
+        class Inbound
+          # @return [Inbound] Next interceptor.
+          attr_reader :next_interceptor
+
+          # @param next_interceptor [Inbound] Next interceptor.
+          def initialize(next_interceptor)
+            @next_interceptor = next_interceptor
+          end
+
+          # @param input [StartOperationInput] Handler context and decoded input.
+          # @return [Object] Handler result.
+          def start_operation(input)
+            @next_interceptor.start_operation(input)
+          end
+
+          # @param input [CancelOperationInput] Handler context and operation token.
+          # @return [Object] Handler result.
+          def cancel_operation(input)
+            @next_interceptor.cancel_operation(input)
+          end
+        end
+      end
+
       # Mixin for intercepting activity worker work. Clases that `include` may implement their own {intercept_activity}
       # that returns their own instance of {Inbound}.
       #

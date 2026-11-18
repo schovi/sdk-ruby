@@ -2,6 +2,7 @@
 
 require 'temporalio/cancellation'
 require 'temporalio/internal/bridge/api/nexus/nexus'
+require 'temporalio/worker/interceptor'
 
 module Temporalio
   module Internal
@@ -17,6 +18,20 @@ module Temporalio
             [service.definition.name, service]
           end
           raise ArgumentError, 'Duplicate Nexus service' if @services.size != worker.options.nexus_services.size
+        end
+
+        class HandlerInbound
+          def initialize(handler)
+            @handler = handler
+          end
+
+          def start_operation(input)
+            @handler.start(input.context, input.input)
+          end
+
+          def cancel_operation(input)
+            @handler.cancel(input.context, input.operation_token)
+          end
         end
 
         def handle_task(bytes)
@@ -81,11 +96,17 @@ module Temporalio
             raise NexusRPC::HandlerError.new(:not_found, "Unknown service: #{operation.service}")
           end
           handler = service.operation_handler(operation.operation)
+          inbound = HandlerInbound.new(handler)
+          @worker.options.interceptors.reverse_each do |interceptor|
+            inbound = interceptor.intercept_nexus(inbound) if interceptor.is_a?(Temporalio::Worker::Interceptor::Nexus)
+          end
           # @type var options: { service: String, operation: String, headers: Hash[String, String] }
           options = { service: operation.service, operation: operation.operation, headers: request.header.to_h }
           if request.cancel_operation
             context = NexusRPC::CancelOperationContext.new(**options, task_cancellation: cancellation)
-            handler.cancel(context, operation.operation_token)
+            inbound.cancel_operation(Temporalio::Worker::Interceptor::Nexus::CancelOperationInput.new(
+                                       context: context, operation_token: operation.operation_token
+                                     ))
             return Api::Nexus::V1::Response.new(cancel_operation: Api::Nexus::V1::CancelOperationResponse.new)
           end
           context = NexusRPC::StartOperationContext.new(
@@ -98,7 +119,9 @@ module Temporalio
           definition = service.definition.operations.fetch(operation.operation)
           input = operation.payload && converter.from_payload(operation.payload, hint: definition.input_type)
           begin
-            result = handler.start(context, input)
+            result = inbound.start_operation(
+              Temporalio::Worker::Interceptor::Nexus::StartOperationInput.new(context: context, input: input)
+            )
             links = context.outbound_links.map { |link| Api::Nexus::V1::Link.new(url: link.url, type: link.type) }
             response = if result.is_a?(NexusRPC::StartOperationResultAsync)
                          Api::Nexus::V1::StartOperationResponse.new(

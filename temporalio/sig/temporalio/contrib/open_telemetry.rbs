@@ -2,9 +2,12 @@ module Temporalio
   module Contrib
     module OpenTelemetry
       class TracingInterceptor
+        include Worker::Interceptor::Nexus
         include Client::Interceptor
         include Worker::Interceptor::Activity
         include Worker::Interceptor::Workflow
+
+        def _propagator: () -> untyped
 
         attr_reader tracer: untyped
 
@@ -29,6 +32,12 @@ module Temporalio
 
         class ClientOutbound < Client::Interceptor::Outbound
           def initialize: (TracingInterceptor root, Client::Interceptor::Outbound next_interceptor) -> void
+        end
+
+        class NexusInbound < Worker::Interceptor::Nexus::Inbound
+          @root: TracingInterceptor
+          def initialize: (TracingInterceptor root, Worker::Interceptor::Nexus::_Inbound next_interceptor) -> void
+          def with_span: [T] (String name, Worker::Interceptor::Nexus::StartOperationInput | Worker::Interceptor::Nexus::CancelOperationInput input) { () -> T } -> T
         end
 
         class ActivityInbound < Worker::Interceptor::Activity::Inbound

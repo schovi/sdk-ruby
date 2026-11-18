@@ -1,0 +1,20 @@
+class WorkerNexusHooksTest < Test
+  type events = Array[[String, Symbol, Symbol]]
+  class RecordingInterceptor
+    include Temporalio::Worker::Interceptor::Nexus
+    @name: String
+    @events: events
+    def initialize: (String name, events events) -> void
+    class Inbound < Temporalio::Worker::Interceptor::Nexus::Inbound
+      @name: String
+      @events: events
+      def initialize: (Temporalio::Worker::Interceptor::Nexus::_Inbound next_interceptor, String name, events events) -> void
+    end
+  end
+  class Handler < NexusRPC::OperationHandler[Object?, Object?]
+    attr_accessor error: RuntimeError?
+    attr_reader received: Array[Object?]
+  end
+  def dispatcher: (Handler handler, Array[Temporalio::Worker::Interceptor::Nexus] interceptors) -> Temporalio::Internal::Worker::NexusWorker
+  def request: (Symbol method, ?Hash[String, String] headers) -> Temporalio::Api::Nexus::V1::Request
+end

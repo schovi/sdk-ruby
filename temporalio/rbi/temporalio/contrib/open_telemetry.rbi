@@ -5,6 +5,7 @@ module Temporalio::Contrib; end
 module Temporalio::Contrib::OpenTelemetry; end
 
 class Temporalio::Contrib::OpenTelemetry::TracingInterceptor
+  include Temporalio::Worker::Interceptor::Nexus
   include Temporalio::Client::Interceptor
   include Temporalio::Worker::Interceptor::Activity
   include Temporalio::Worker::Interceptor::Workflow
@@ -70,4 +71,11 @@ module Temporalio::Contrib::OpenTelemetry::Workflow
       even_during_replay: T.unsafe(nil)
     ); end
   end
+end
+
+class Temporalio::Contrib::OpenTelemetry::TracingInterceptor::NexusInbound < Temporalio::Worker::Interceptor::Nexus::Inbound
+  extend T::Sig
+
+  sig { params(root: Temporalio::Contrib::OpenTelemetry::TracingInterceptor, next_interceptor: T.any(Temporalio::Worker::Interceptor::Nexus::Inbound, Temporalio::Internal::Worker::NexusWorker::HandlerInbound)).void }
+  def initialize(root, next_interceptor); end
 end

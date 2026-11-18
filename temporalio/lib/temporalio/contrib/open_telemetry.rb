@@ -12,6 +12,7 @@ module Temporalio
       # Tracing interceptor to add OpenTelemetry traces to clients, activities, and workflows.
       class TracingInterceptor
         include Client::Interceptor
+        include Worker::Interceptor::Nexus
         include Worker::Interceptor::Activity
         include Worker::Interceptor::Workflow
 
@@ -48,6 +49,11 @@ module Temporalio
         # @!visibility private
         def intercept_client(next_interceptor)
           ClientOutbound.new(self, next_interceptor)
+        end
+
+        # @!visibility private
+        def intercept_nexus(next_interceptor)
+          NexusInbound.new(self, next_interceptor)
         end
 
         # @!visibility private
@@ -199,6 +205,37 @@ module Temporalio
               attributes: { 'temporalWorkflowID' => input.workflow_id, 'temporalUpdateID' => input.update_id },
               outbound_input: input
             ) { super }
+          end
+        end
+
+        # @!visibility private
+        class NexusInbound < Worker::Interceptor::Nexus::Inbound
+          def initialize(root, next_interceptor)
+            super(next_interceptor)
+            @root = root
+          end
+
+          # @!visibility private
+          def start_operation(input)
+            with_span('RunStartNexusOperation', input) { super }
+          end
+
+          # @!visibility private
+          def cancel_operation(input)
+            with_span('RunCancelNexusOperation', input) { super }
+          end
+
+          # @!visibility private
+          def with_span(name, input, &)
+            context = input.context
+            token = ::OpenTelemetry::Context.attach(@root._propagator.extract(context.headers))
+            @root._with_started_span(
+              name: "#{name}:#{context.service}/#{context.operation}", kind: :server,
+              attributes: { 'temporalNexusService' => context.service, 'temporalNexusOperation' => context.operation },
+              &
+            )
+          ensure
+            @root._detach_context(token)
           end
         end
 
