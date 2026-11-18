@@ -12,6 +12,9 @@ class Temporalio::Internal::Bridge::Worker
   sig { params(proto: Object).void }
   def complete_activity_task(proto); end
 
+  sig { params(proto: Temporalio::Internal::Bridge::Api::Nexus::NexusTaskCompletion).void }
+  def complete_nexus_task(proto); end
+
   sig { params(proto: Object).void }
   def complete_activity_task_in_background(proto); end
 
@@ -34,6 +37,9 @@ class Temporalio::Internal::Bridge::Worker
 
   sig { params(proto: String, queue: Queue).void }
   def async_complete_activity_task(proto, queue); end
+
+  sig { params(proto: String, queue: Queue).void }
+  def async_complete_nexus_task(proto, queue); end
 
   sig { params(run_id: String, proto: String, queue: Queue).void }
   def async_complete_workflow_activation(run_id, proto, queue); end

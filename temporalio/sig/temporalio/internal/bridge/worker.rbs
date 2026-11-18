@@ -102,6 +102,8 @@ module Temporalio
 
         def complete_activity_task: (untyped proto) -> void
 
+        def complete_nexus_task: (Api::Nexus::NexusTaskCompletion proto) -> void
+
         def complete_activity_task_in_background: (untyped proto) -> void
 
         class CustomSlotSupplier
@@ -147,6 +149,8 @@ module Temporalio
         def async_validate: (Queue queue) -> void
 
         def async_complete_activity_task: (String proto, Queue queue) -> void
+
+        def async_complete_nexus_task: (String proto, Queue queue) -> void
 
         def async_complete_workflow_activation: (String run_id, String proto, Queue queue) -> void
 
