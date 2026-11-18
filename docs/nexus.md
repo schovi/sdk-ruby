@@ -3,7 +3,8 @@ The worker enables Nexus polling only when services exist. It uses the client da
 Handlers receive StartOperationContext and decoded input. They may return a value or StartOperationResultSync.
 StartOperationResultAsync returns an accepted token. Cancel requests call the operation handler's cancel method.
 HandlerError produces a Nexus handler error. OperationError produces an unsuccessful operation. Unexpected exceptions produce internal errors.
-Task deadline cancellation remains incomplete. Dispatch currently runs serially on the worker event loop; blocking handlers delay other tasks.
+Handlers run on the shared thread pool. Core task cancellation reaches the context's cooperative cancellation object.
+Shutdown waits for active handlers and completion submissions. Handlers that ignore cancellation can delay shutdown.
 Reference: https://github.com/temporalio/sdk-python/blob/main/temporalio/worker/_nexus.py
 
 WorkflowRunOperationHandler accepts client:, workflow:, and task_queue:.
