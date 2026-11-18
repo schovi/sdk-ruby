@@ -10,6 +10,7 @@ class Temporalio::Worker
     params(
       client: Temporalio::Client,
       task_queue: String,
+      nexus_services: T::Array[NexusRPC::ServiceHandler],
       activities: T::Array[T.any(Temporalio::Activity::Definition, T.class_of(Temporalio::Activity::Definition), Temporalio::Activity::Definition::Info)],
       workflows: T::Array[T.any(T.class_of(Temporalio::Workflow::Definition), Temporalio::Workflow::Definition::Info)],
       tuner: Temporalio::Worker::Tuner,
@@ -47,6 +48,7 @@ class Temporalio::Worker
   def initialize(
     client:,
     task_queue:,
+    nexus_services: T.unsafe(nil),
     activities: T.unsafe(nil),
     workflows: T.unsafe(nil),
     tuner: T.unsafe(nil),
@@ -169,6 +171,9 @@ class Temporalio::Worker::Options < ::Data
 
   sig { returns(T::Array[T.any(Temporalio::Activity::Definition, T.class_of(Temporalio::Activity::Definition), Temporalio::Activity::Definition::Info)]) }
   def activities; end
+
+  sig { returns(T::Array[NexusRPC::ServiceHandler]) }
+  def nexus_services; end
 
   sig { returns(T::Array[T.any(T.class_of(Temporalio::Workflow::Definition), Temporalio::Workflow::Definition::Info)]) }
   def workflows; end

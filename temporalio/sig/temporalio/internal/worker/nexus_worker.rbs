@@ -1,0 +1,14 @@
+module Temporalio
+  module Internal
+    module Worker
+      class NexusWorker
+        @worker: Temporalio::Worker
+        @services: Hash[String, NexusRPC::ServiceHandler]
+        def initialize: (Temporalio::Worker worker) -> void
+        def handle_task: (String bytes) -> void
+        def execute_task: (String bytes) -> void
+        def dispatch: (Api::Nexus::V1::Request request) -> Api::Nexus::V1::Response
+      end
+    end
+  end
+end

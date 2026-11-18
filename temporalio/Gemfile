@@ -34,3 +34,5 @@ group :development do
   gem 'steep', '~> 2.1'
   gem 'yard'
 end
+
+gem 'nexus-rpc', path: ENV['NEXUS_RPC_PATH'] if ENV['NEXUS_RPC_PATH']

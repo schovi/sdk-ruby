@@ -7,63 +7,75 @@ require 'test'
 
 class WorkerNexusBridgeTest < Test
   class EchoWorkflow < Temporalio::Workflow::Definition
-    def execute(endpoint)
+    def execute(endpoint, input = 'ruby bridge echo')
       Temporalio::Workflow.create_nexus_client(endpoint:, service: 'echo').execute_operation(
-        'echo', 'ruby bridge echo', schedule_to_close_timeout: 20
+        'echo', input, schedule_to_close_timeout: 20
       )
     end
   end
 
+  class AsyncHandler < NexusRPC::OperationHandler
+    attr_reader :canceled_token
+
+    def start(_context, _input)
+      NexusRPC::StartOperationResultAsync.new('token')
+    end
+
+    def cancel(_context, token)
+      @canceled_token = token
+    end
+  end
+
+  def test_dispatch_async_cancel_missing_service_and_duplicate_registration
+    handler = AsyncHandler.new
+    service = NexusRPC::ServiceHandler.new(
+      definition: NexusRPC::ServiceDefinition.new(
+        name: 'echo', operations: [NexusRPC::OperationDefinition.new(name: 'echo')]
+      ), handlers: { 'echo' => handler }
+    )
+    worker = Temporalio::Worker.new(client: env.client, task_queue: SecureRandom.uuid, nexus_services: [service])
+    dispatcher = Temporalio::Internal::Worker::NexusWorker.new(worker)
+    request = Temporalio::Api::Nexus::V1::Request.new(
+      start_operation: Temporalio::Api::Nexus::V1::StartOperationRequest.new(
+        service: 'echo', operation: 'echo', request_id: 'request'
+      )
+    )
+    assert_equal 'token', dispatcher.dispatch(request).start_operation.async_success.operation_token
+    request = Temporalio::Api::Nexus::V1::Request.new(
+      cancel_operation: Temporalio::Api::Nexus::V1::CancelOperationRequest.new(
+        service: 'echo', operation: 'echo', operation_token: 'token'
+      )
+    )
+    assert dispatcher.dispatch(request).cancel_operation
+    assert_equal 'token', handler.canceled_token
+    request.cancel_operation.service = 'missing'
+    assert_equal :not_found, assert_raises(NexusRPC::HandlerError) { dispatcher.dispatch(request) }.type
+    assert_raises(ArgumentError) do
+      Temporalio::Worker.new(client: env.client, task_queue: SecureRandom.uuid, nexus_services: [service, service])
+    end
+  end
+
   def test_sync_echo_through_ruby_bridge
-    bridge = Temporalio::Internal::Bridge::Worker
     task_queue = "nexus-#{SecureRandom.uuid}"
     endpoint = env.server.create_nexus_endpoint(name: task_queue, task_queue:)
-    options = bridge::Options.new(
-      namespace: env.client.namespace, task_queue:,
-      tuner: Temporalio::Worker::Tuner.create_fixed._to_bridge_options,
-      max_cached_workflows: 0, nonsticky_to_sticky_poll_ratio: 0.2,
-      enable_workflows: false, enable_local_activities: false, enable_remote_activities: false,
-      enable_nexus: true, sticky_queue_schedule_to_start_timeout: 10.0,
-      max_heartbeat_throttle_interval: 60.0, default_heartbeat_throttle_interval: 30.0,
-      max_eager_activity_reservations_per_workflow_task: 0, graceful_shutdown_period: 0.0,
-      nondeterminism_as_workflow_fail: false, nondeterminism_as_workflow_fail_for_types: [],
-      deployment_options: Temporalio::Worker.default_deployment_options._to_bridge_options,
-      plugins: [], disable_payload_error_limit: false
+    definition = NexusRPC::ServiceDefinition.new(
+      name: 'echo', operations: [NexusRPC::OperationDefinition.new(name: 'echo')]
     )
-    worker = bridge.new(env.client.connection._core_client, options)
-    worker.validate
-    queue = Queue.new
-    bridge.async_poll_all([worker], queue)
-    handler = Thread.new do
-      loop do
-        index, type, bytes = queue.pop
-        break if index.nil?
-        raise bytes if bytes.is_a?(Exception)
-        next if bytes.nil?
-        raise "Unexpected poll type: #{type}" unless type == :nexus
+    service = NexusRPC::ServiceHandler.new(
+      definition:, handlers: { 'echo' => NexusRPC::SyncOperationHandler.new do |_context, input|
+        raise NexusRPC::OperationError, 'Rejected input' if input == 'fail'
 
-        task = Temporalio::Internal::Bridge::Api::Nexus::NexusTask.decode(bytes).task
-        response = Temporalio::Api::Nexus::V1::Response.new(
-          start_operation: Temporalio::Api::Nexus::V1::StartOperationResponse.new(
-            sync_success: Temporalio::Api::Nexus::V1::StartOperationResponse::Sync.new(
-              payload: task.request.start_operation.payload
-            )
-          )
-        )
-        completion = Temporalio::Internal::Bridge::Api::Nexus::NexusTaskCompletion.new(
-          task_token: task.task_token, completed: response
-        )
-        completed = Queue.new
-        worker.async_complete_nexus_task(completion.to_proto, completed)
-        error = completed.pop.first
-        raise error if error
+        input
+      end }
+    )
+    worker = Temporalio::Worker.new(client: env.client, task_queue:, nexus_services: [service])
+    worker.run do
+      assert_equal 'ruby bridge echo', execute_workflow(EchoWorkflow, task_queue)
+      assert_raises(Temporalio::Error::WorkflowFailedError) do
+        execute_workflow(EchoWorkflow, task_queue, 'fail')
       end
     end
-    assert_equal 'ruby bridge echo', execute_workflow(EchoWorkflow, task_queue)
   ensure
-    worker&.initiate_shutdown
-    handler&.value
-    bridge.finalize_shutdown_all([worker]) if worker
     env.server.delete_nexus_endpoint(endpoint) if endpoint
   end
 end

@@ -11,7 +11,7 @@ common_diagnostics = {
 target :lib do
   signature 'sig'
   check 'lib'
-  library 'uri', 'objspace', 'etc'
+  library 'uri', 'objspace', 'etc', 'nexus-rpc'
   configure_code_diagnostics do |hash|
     hash.update(common_diagnostics)
   end
@@ -20,7 +20,7 @@ end
 target :test do
   signature 'sig', 'test/sig'
   check 'test'
-  library 'uri', 'objspace', 'etc'
+  library 'uri', 'objspace', 'etc', 'nexus-rpc'
   configure_code_diagnostics do |hash|
     hash.update(common_diagnostics)
     hash[D::Ruby::UnknownConstant] = :information

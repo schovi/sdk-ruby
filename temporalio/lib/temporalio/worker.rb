@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'nexus_rpc'
 require 'temporalio/activity'
 require 'temporalio/cancellation'
 require 'temporalio/client'
@@ -9,6 +10,7 @@ require 'temporalio/internal/bridge/worker'
 require 'temporalio/internal/proto_utils'
 require 'temporalio/internal/worker/activity_worker'
 require 'temporalio/internal/worker/multi_runner'
+require 'temporalio/internal/worker/nexus_worker'
 require 'temporalio/internal/worker/workflow_instance'
 require 'temporalio/internal/worker/workflow_worker'
 require 'temporalio/worker/activity_executor'
@@ -42,6 +44,7 @@ module Temporalio
     Options = Data.define(
       :client,
       :task_queue,
+      :nexus_services,
       :activities,
       :workflows,
       :tuner,
@@ -380,6 +383,7 @@ module Temporalio
     # @param task_queue [String] Task queue for this worker.
     # @param activities [Array<Activity::Definition, Class<Activity::Definition>, Activity::Definition::Info>]
     #   Activities for this worker.
+    # @param nexus_services [Array<NexusRPC::ServiceHandler>] Nexus services registered on this worker.
     # @param workflows [Array<Class<Workflow::Definition>>] Workflows for this worker.
     # @param tuner [Tuner] Tuner that controls the amount of concurrent activities/workflows that run at a time.
     # @param activity_executors [Hash<Symbol, Worker::ActivityExecutor>] Executors that activities can run within.
@@ -463,6 +467,7 @@ module Temporalio
     def initialize(
       client:,
       task_queue:,
+      nexus_services: [],
       activities: [],
       workflows: [],
       tuner: Tuner.create_fixed,
@@ -508,6 +513,7 @@ module Temporalio
       @options = Options.new(
         client:,
         task_queue:,
+        nexus_services:,
         activities:,
         workflows:,
         tuner:,
@@ -551,7 +557,7 @@ module Temporalio
 
     # @!visibility private
     def _initialize_from_options
-      if @options.activities.empty? && @options.workflows.empty?
+      if @options.activities.empty? && @options.workflows.empty? && @options.nexus_services.empty?
         raise ArgumentError, 'Must have at least one activity or workflow'
       end
 
@@ -595,7 +601,7 @@ module Temporalio
           enable_workflows: !@options.workflows.empty?,
           enable_local_activities: !@options.workflows.empty? && !@options.activities.empty?,
           enable_remote_activities: !@options.activities.empty? && !@options.no_remote_activities,
-          enable_nexus: false,
+          enable_nexus: !@options.nexus_services.empty?,
           sticky_queue_schedule_to_start_timeout: @options.sticky_queue_schedule_to_start_timeout,
           max_heartbeat_throttle_interval: @options.max_heartbeat_throttle_interval,
           default_heartbeat_throttle_interval: @options.default_heartbeat_throttle_interval,
@@ -620,6 +626,8 @@ module Temporalio
 
       # Cancellation for the whole worker
       @worker_shutdown_cancellation = Cancellation.new
+
+      @nexus_worker = Internal::Worker::NexusWorker.new(self) unless @options.nexus_services.empty?
 
       # Create workers
       unless @options.activities.empty?
@@ -735,6 +743,8 @@ module Temporalio
     # @!visibility private
     def _on_poll_bytes(runner, worker_type, bytes)
       case worker_type
+      when :nexus
+        @nexus_worker.handle_task(bytes)
       when :activity
         @activity_worker.handle_task(Internal::Bridge::Api::ActivityTask::ActivityTask.decode(bytes))
       when :workflow

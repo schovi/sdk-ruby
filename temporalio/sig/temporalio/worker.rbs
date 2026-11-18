@@ -11,6 +11,7 @@ module Temporalio
     class Options
       attr_reader client: Client
       attr_reader task_queue: String
+      attr_reader nexus_services: Array[NexusRPC::ServiceHandler]
       attr_reader activities: Array[Activity::Definition | singleton(Activity::Definition) | Activity::Definition::Info]
       attr_reader workflows: Array[singleton(Workflow::Definition) | Workflow::Definition::Info]
       attr_reader tuner: Tuner
@@ -47,6 +48,7 @@ module Temporalio
       def initialize: (
         client: Client,
         task_queue: String,
+        nexus_services: Array[NexusRPC::ServiceHandler],
         activities: Array[Activity::Definition | singleton(Activity::Definition) | Activity::Definition::Info],
         workflows: Array[singleton(Workflow::Definition) | Workflow::Definition::Info],
         tuner: Tuner,
@@ -113,6 +115,7 @@ module Temporalio
     def initialize: (
       client: Client,
       task_queue: String,
+      ?nexus_services: Array[NexusRPC::ServiceHandler],
       ?activities: Array[Activity::Definition | singleton(Activity::Definition) | Activity::Definition::Info],
       ?workflows: Array[singleton(Workflow::Definition) | Workflow::Definition::Info],
       ?tuner: Tuner,
