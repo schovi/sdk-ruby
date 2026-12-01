@@ -12,6 +12,9 @@ class Temporalio::Worker::Tuner
   sig { returns(SlotSupplier) }
   attr_reader :local_activity_slot_supplier
 
+  sig { returns(SlotSupplier) }
+  attr_reader :nexus_slot_supplier
+
   sig { returns(T.nilable(Temporalio::Worker::ThreadPool)) }
   attr_reader :custom_slot_supplier_thread_pool
 
@@ -20,6 +23,7 @@ class Temporalio::Worker::Tuner
       workflow_slot_supplier: SlotSupplier,
       activity_slot_supplier: SlotSupplier,
       local_activity_slot_supplier: SlotSupplier,
+      nexus_slot_supplier: SlotSupplier,
       custom_slot_supplier_thread_pool: T.nilable(Temporalio::Worker::ThreadPool)
     ).void
   end
@@ -27,6 +31,7 @@ class Temporalio::Worker::Tuner
     workflow_slot_supplier:,
     activity_slot_supplier:,
     local_activity_slot_supplier:,
+    nexus_slot_supplier: T.unsafe(nil),
     custom_slot_supplier_thread_pool: T.unsafe(nil)
   ); end
 
@@ -37,10 +42,11 @@ class Temporalio::Worker::Tuner
       params(
         workflow_slots: Integer,
         activity_slots: Integer,
-        local_activity_slots: Integer
+        local_activity_slots: Integer,
+        nexus_slots: Integer
       ).returns(Temporalio::Worker::Tuner)
     end
-    def create_fixed(workflow_slots: T.unsafe(nil), activity_slots: T.unsafe(nil), local_activity_slots: T.unsafe(nil)); end
+    def create_fixed(workflow_slots: T.unsafe(nil), activity_slots: T.unsafe(nil), local_activity_slots: T.unsafe(nil), nexus_slots: T.unsafe(nil)); end
 
     sig do
       params(
@@ -48,7 +54,8 @@ class Temporalio::Worker::Tuner
         target_cpu_usage: Float,
         workflow_options: ResourceBasedSlotOptions,
         activity_options: ResourceBasedSlotOptions,
-        local_activity_options: ResourceBasedSlotOptions
+        local_activity_options: ResourceBasedSlotOptions,
+        nexus_options: ResourceBasedSlotOptions
       ).returns(Temporalio::Worker::Tuner)
     end
     def create_resource_based(
@@ -56,7 +63,8 @@ class Temporalio::Worker::Tuner
       target_cpu_usage:,
       workflow_options: T.unsafe(nil),
       activity_options: T.unsafe(nil),
-      local_activity_options: T.unsafe(nil)
+      local_activity_options: T.unsafe(nil),
+      nexus_options: T.unsafe(nil)
     ); end
   end
 end

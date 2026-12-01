@@ -18,7 +18,7 @@ module Temporalio
       attr_reader activity_executors: Hash[Symbol, Worker::ActivityExecutor]
       attr_reader workflow_executor: Worker::WorkflowExecutor
       attr_reader plugins: Array[Plugin]
-      attr_reader interceptors: Array[Interceptor::Activity | Interceptor::Workflow]
+      attr_reader interceptors: Array[Interceptor::Activity | Interceptor::Workflow | Interceptor::Nexus]
       attr_reader identity: String
       attr_reader logger: Logger
       attr_reader max_cached_workflows: Integer
@@ -40,6 +40,7 @@ module Temporalio
       attr_reader unsafe_workflow_io_enabled: bool
       attr_reader workflow_task_poller_behavior: PollerBehavior?
       attr_reader activity_task_poller_behavior: PollerBehavior?
+      attr_reader nexus_task_poller_behavior: PollerBehavior?
       attr_reader deployment_options: Worker::DeploymentOptions
       attr_reader patch_activation_callback: Proc?
       attr_reader debug_mode: bool
@@ -55,7 +56,7 @@ module Temporalio
         activity_executors: Hash[Symbol, Worker::ActivityExecutor],
         workflow_executor: Worker::WorkflowExecutor,
         plugins: Array[Plugin],
-        interceptors: Array[Interceptor::Activity | Interceptor::Workflow],
+        interceptors: Array[Interceptor::Activity | Interceptor::Workflow | Interceptor::Nexus],
         identity: String?,
         logger: Logger,
         max_cached_workflows: Integer,
@@ -77,6 +78,7 @@ module Temporalio
         unsafe_workflow_io_enabled: bool,
         workflow_task_poller_behavior: PollerBehavior?,
         activity_task_poller_behavior: PollerBehavior?,
+        nexus_task_poller_behavior: PollerBehavior?,
         deployment_options: Worker::DeploymentOptions,
         patch_activation_callback: Proc?,
         debug_mode: bool,
@@ -122,7 +124,7 @@ module Temporalio
       ?activity_executors: Hash[Symbol, Worker::ActivityExecutor],
       ?workflow_executor: Worker::WorkflowExecutor,
       ?plugins: Array[Plugin],
-      ?interceptors: Array[Interceptor::Activity | Interceptor::Workflow],
+      ?interceptors: Array[Interceptor::Activity | Interceptor::Workflow | Interceptor::Nexus],
       ?identity: String?,
       ?logger: Logger,
       ?max_cached_workflows: Integer,
@@ -144,6 +146,7 @@ module Temporalio
       ?unsafe_workflow_io_enabled: bool,
       ?workflow_task_poller_behavior: PollerBehavior?,
       ?activity_task_poller_behavior: PollerBehavior?,
+      ?nexus_task_poller_behavior: PollerBehavior?,
       ?deployment_options: Worker::DeploymentOptions,
       ?patch_activation_callback: Proc?,
       ?debug_mode: bool,

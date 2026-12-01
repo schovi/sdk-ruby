@@ -12,9 +12,6 @@ class Temporalio::Internal::Bridge::Worker
   sig { params(proto: Object).void }
   def complete_activity_task(proto); end
 
-  sig { params(proto: Temporalio::Internal::Bridge::Api::Nexus::NexusTaskCompletion).void }
-  def complete_nexus_task(proto); end
-
   sig { params(proto: Object).void }
   def complete_activity_task_in_background(proto); end
 
@@ -87,7 +84,12 @@ class Temporalio::Internal::Bridge::Worker::Options < ::Struct
       nondeterminism_as_workflow_fail: T::Boolean,
       nondeterminism_as_workflow_fail_for_types: T::Array[String],
       deployment_options: T.nilable(Temporalio::Internal::Bridge::Worker::DeploymentOptions),
-      plugins: T::Array[String]
+      plugins: T::Array[String],
+      disable_payload_error_limit: T::Boolean,
+      nexus_task_poller_behavior: T.nilable(T.any(
+        Temporalio::Internal::Bridge::Worker::PollerBehaviorSimpleMaximum,
+        Temporalio::Internal::Bridge::Worker::PollerBehaviorAutoscaling
+      ))
     ).void
   end
   def initialize(
@@ -113,7 +115,9 @@ class Temporalio::Internal::Bridge::Worker::Options < ::Struct
     nondeterminism_as_workflow_fail,
     nondeterminism_as_workflow_fail_for_types,
     deployment_options,
-    plugins
+    plugins,
+    disable_payload_error_limit,
+    nexus_task_poller_behavior
   ); end
 end
 
@@ -124,10 +128,11 @@ class Temporalio::Internal::Bridge::Worker::TunerOptions < ::Struct
     params(
       workflow_slot_supplier: Temporalio::Internal::Bridge::Worker::TunerSlotSupplierOptions,
       activity_slot_supplier: Temporalio::Internal::Bridge::Worker::TunerSlotSupplierOptions,
-      local_activity_slot_supplier: Temporalio::Internal::Bridge::Worker::TunerSlotSupplierOptions
+      local_activity_slot_supplier: Temporalio::Internal::Bridge::Worker::TunerSlotSupplierOptions,
+      nexus_slot_supplier: Temporalio::Internal::Bridge::Worker::TunerSlotSupplierOptions
     ).void
   end
-  def initialize(workflow_slot_supplier, activity_slot_supplier, local_activity_slot_supplier); end
+  def initialize(workflow_slot_supplier, activity_slot_supplier, local_activity_slot_supplier, nexus_slot_supplier); end
 end
 
 class Temporalio::Internal::Bridge::Worker::TunerSlotSupplierOptions < ::Struct

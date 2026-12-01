@@ -24,19 +24,57 @@ class WorkerNexusBridgeTest < Test
   def test_workflow_handler_callback
     task_queue = "nexus-#{SecureRandom.uuid}"
     endpoint = env.server.create_nexus_endpoint(name: task_queue, task_queue:)
+    business_id = "business id/日本語/#{SecureRandom.uuid}"
+    caller_id = "nexus-caller-#{SecureRandom.uuid}"
+    handles = Queue.new
+    request_links = Queue.new
+    start_requests = Queue.new
+    workflow_service = env.client.workflow_service
+    original_start = workflow_service.method(:start_workflow_execution)
+    workflow_service.define_singleton_method(:start_workflow_execution) do |request, **options|
+      start_requests << request if request.workflow_id == business_id
+      original_start.call(request, **options)
+    end
     service = NexusRPC::ServiceHandler.new(
       definition: NexusRPC::ServiceDefinition.new(
         name: 'echo', operations: [NexusRPC::OperationDefinition.new(name: 'echo')]
-      ), handlers: { 'echo' => Temporalio::Nexus::WorkflowRunOperationHandler.new(
-        client: env.client, workflow: BackingWorkflow, task_queue:
-      ) }
+      ), handlers: { 'echo' => Temporalio::Nexus::WorkflowRunOperationHandler.new do |context, input|
+        request_links << context.inbound_links
+        handle = context.start_workflow(BackingWorkflow, input, id: business_id,
+                                                                execution_timeout: 60, memo: { 'source' => 'nexus' })
+        handles << handle
+        handle
+      end }
     )
     worker = Temporalio::Worker.new(client: env.client, task_queue:, workflows: [BackingWorkflow],
                                     nexus_services: [service])
     worker.run do
-      assert_equal 'callback result', execute_workflow(EchoWorkflow, task_queue, 'callback result')
+      assert_equal 'callback result', execute_workflow(EchoWorkflow, task_queue, 'callback result', id: caller_id)
+      handle = handles.pop
+      assert_equal business_id, handle.id
+      event = handle.fetch_history_events.first
+      attributes = event.workflow_execution_started_event_attributes
+      assert_equal task_queue, attributes.task_queue.name
+      assert_equal 60, attributes.workflow_execution_timeout.seconds
+      inbound_links = request_links.pop
+      assert_equal 1, inbound_links.size, 'Expected one inbound caller link'
+      expected_links = inbound_links.map { |link| Temporalio::Internal::Nexus::WorkflowToken.link_to_proto(link) }
+      caller_link = expected_links.first.workflow_event
+      assert_equal caller_id, caller_link.workflow_id
+      assert_equal env.client.namespace, caller_link.namespace
+      assert_equal :EVENT_TYPE_NEXUS_OPERATION_SCHEDULED, caller_link.event_ref.event_type
+      start_request = start_requests.pop
+      assert_equal expected_links, start_request.links.to_a
+      assert_equal expected_links, start_request.completion_callbacks.first.links.to_a
+      assert_equal expected_links, attributes.completion_callbacks.first.links.to_a
+      # The server removes request links that also appear in Nexus callback links.
+      assert_empty event.links
+      assert_equal 'nexus', env.client.data_converter.from_payload(attributes.memo.fields['source'])
+      token = attributes.completion_callbacks.first.nexus.header['nexus-operation-token']
+      assert_equal business_id, Temporalio::Internal::Nexus::WorkflowToken.decode(token).fetch('wid')
     end
   ensure
+    workflow_service.define_singleton_method(:start_workflow_execution, original_start) if original_start
     env.server.delete_nexus_endpoint(endpoint) if endpoint
   end
 
@@ -60,9 +98,9 @@ class WorkerNexusBridgeTest < Test
   def test_workflow_handler_cancellation
     task_queue = "nexus-#{SecureRandom.uuid}"
     endpoint = env.server.create_nexus_endpoint(name: task_queue, task_queue:)
-    handler = Temporalio::Nexus::WorkflowRunOperationHandler.new(
-      client: env.client, workflow: CancelBackingWorkflow, task_queue:
-    )
+    handler = Temporalio::Nexus::WorkflowRunOperationHandler.new do |context, input|
+      context.start_workflow(CancelBackingWorkflow, input, id: context.request_id)
+    end
     service = NexusRPC::ServiceHandler.new(
       definition: NexusRPC::ServiceDefinition.new(
         name: 'echo', operations: [NexusRPC::OperationDefinition.new(name: 'echo')]
@@ -78,8 +116,11 @@ class WorkerNexusBridgeTest < Test
       assert_instance_of Temporalio::Error::CanceledError, error.cause.cause
       token = Temporalio::Internal::Nexus::WorkflowToken.encode(namespace: env.client.namespace,
                                                                 workflow_id: SecureRandom.uuid)
-      assert_nil handler.cancel(NexusRPC::CancelOperationContext.new(service: 'echo', operation: 'echo'), token)
-      assert_nil handler.cancel(NexusRPC::CancelOperationContext.new(service: 'echo', operation: 'echo'), token)
+      cancel_context = Temporalio::Nexus::CancelOperationContext.new(
+        worker: worker, endpoint: task_queue, service: 'echo', operation: 'echo'
+      )
+      assert_nil handler.cancel(cancel_context, token)
+      assert_nil handler.cancel(cancel_context, token)
     end
   ensure
     env.server.delete_nexus_endpoint(endpoint) if endpoint

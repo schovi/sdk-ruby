@@ -235,6 +235,7 @@ module Temporalio
               enable_local_activities: false,
               enable_remote_activities: false,
               enable_nexus: false,
+              nexus_task_poller_behavior: nil,
               sticky_queue_schedule_to_start_timeout: 1.0,
               max_heartbeat_throttle_interval: 1.0,
               default_heartbeat_throttle_interval: 1.0,

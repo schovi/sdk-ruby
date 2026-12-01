@@ -35,4 +35,4 @@ group :development do
   gem 'yard'
 end
 
-gem 'nexus-rpc', path: ENV['NEXUS_RPC_PATH'] if ENV['NEXUS_RPC_PATH']
+gem 'nexus-rpc', path: 'vendor/nexus-rpc'

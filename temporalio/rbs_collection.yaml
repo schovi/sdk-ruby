@@ -31,3 +31,8 @@ gems:
     ignore: true
   - name: rubocop-ast
     ignore: true
+  # The SDK maintains OTel signatures in sig/open_telemetry.rbs.
+  - name: opentelemetry-api
+    ignore: true
+  - name: opentelemetry-sdk
+    ignore: true

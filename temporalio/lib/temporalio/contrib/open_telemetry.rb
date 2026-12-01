@@ -217,12 +217,12 @@ module Temporalio
 
           # @!visibility private
           def start_operation(input)
-            with_span('RunStartNexusOperation', input) { super }
+            with_span('RunStartNexusOperationHandler', input) { super }
           end
 
           # @!visibility private
           def cancel_operation(input)
-            with_span('RunCancelNexusOperation', input) { super }
+            with_span('RunCancelNexusOperationHandler', input) { super }
           end
 
           # @!visibility private
@@ -495,6 +495,7 @@ module Temporalio
           end
         end
 
+        private_constant :NexusInbound
         private_constant :ClientOutbound
         private_constant :ActivityInbound
         private_constant :WorkflowInbound

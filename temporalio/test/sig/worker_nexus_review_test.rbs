@@ -1,0 +1,23 @@
+class WorkerNexusReviewTest < Test
+  class RecordingInterceptor
+    include Temporalio::Client::Interceptor
+    include Temporalio::Worker::Interceptor::Nexus
+    @events: Queue[[String, String]]
+    def initialize: (Queue[[String, String]] events) -> void
+    class Inbound < Temporalio::Worker::Interceptor::Nexus::Inbound
+      @events: Queue[[String, String]]
+      def initialize: (Temporalio::Worker::Interceptor::Nexus::_Inbound next_interceptor, Queue[[String, String]] events) -> void
+    end
+  end
+  class TrackingSlotSupplier < Temporalio::Worker::Tuner::SlotSupplier::Custom
+    type slot_event = Temporalio::Worker::Tuner::SlotSupplier::Custom::ReserveContext |
+      Temporalio::Worker::Tuner::SlotSupplier::Custom::SlotInfo::Workflow |
+      Temporalio::Worker::Tuner::SlotSupplier::Custom::SlotInfo::Activity |
+      Temporalio::Worker::Tuner::SlotSupplier::Custom::SlotInfo::LocalActivity |
+      Temporalio::Worker::Tuner::SlotSupplier::Custom::SlotInfo::Nexus
+    attr_reader events: Queue[slot_event]
+  end
+  def service_for: (NexusRPC::_OperationHandler[untyped, untyped] handler) -> NexusRPC::ServiceHandler
+  def with_nexus_worker: (NexusRPC::_OperationHandler[untyped, untyped] handler, ?client: Temporalio::Client, **untyped options) { (String, Temporalio::Worker) -> untyped } -> void
+  def operation_failure: (String endpoint, ?operation: String, ?service: String) -> untyped
+end

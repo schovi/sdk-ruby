@@ -64,9 +64,6 @@ class Temporalio::Client
       priority: Temporalio::Priority,
       arg_hints: T.nilable(T::Array[Object]),
       result_hint: T.nilable(Object),
-      completion_callbacks: T::Array[Temporalio::Api::Common::V1::Callback],
-      links: T::Array[Temporalio::Api::Common::V1::Link],
-      request_id: T.nilable(String),
       rpc_options: T.nilable(Temporalio::Client::RPCOptions)
     ).returns(Temporalio::Client::WorkflowHandle)
   end
@@ -92,9 +89,6 @@ class Temporalio::Client
     priority: T.unsafe(nil),
     arg_hints: T.unsafe(nil),
     result_hint: T.unsafe(nil),
-    completion_callbacks: [],
-    links: [],
-    request_id: nil,
     rpc_options: T.unsafe(nil)
   )
   end

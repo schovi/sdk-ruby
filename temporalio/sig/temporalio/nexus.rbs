@@ -1,9 +1,27 @@
 module Temporalio::Nexus
+  module Context
+    @worker: Temporalio::Worker
+    @endpoint: String
+    def self.current: () -> (StartOperationContext | CancelOperationContext)
+    def self._with_current: [T] ((StartOperationContext | CancelOperationContext) context) { () -> T } -> T
+    def initialize: (worker: Temporalio::Worker, endpoint: String, **untyped options) -> void
+    attr_reader endpoint: String
+    def client: () -> Temporalio::Client
+    def namespace: () -> String
+    def task_queue: () -> String
+    def logger: () -> Logger
+    def metric_meter: () -> Temporalio::Metric::Meter
+  end
+  class StartOperationContext < NexusRPC::StartOperationContext
+    include Context
+    def start_workflow: ((singleton(Temporalio::Workflow::Definition) | String | Symbol) workflow, *untyped args, id: String, ?task_queue: String, **untyped options) -> Temporalio::Client::WorkflowHandle
+  end
+  class CancelOperationContext < NexusRPC::CancelOperationContext
+    include Context
+  end
   class WorkflowRunOperationHandler < NexusRPC::OperationHandler[untyped, untyped]
-    @client: Temporalio::Client
-    @workflow: singleton(Temporalio::Workflow::Definition) | String
-    @task_queue: String
-    def initialize: (client: Temporalio::Client, workflow: singleton(Temporalio::Workflow::Definition) | String, task_queue: String) -> void
+    @block: ^(StartOperationContext, untyped) -> Temporalio::Client::WorkflowHandle
+    def initialize: () { (StartOperationContext, untyped) -> Temporalio::Client::WorkflowHandle } -> void
     def start: (NexusRPC::StartOperationContext context, untyped input) -> NexusRPC::StartOperationResultAsync
     def cancel: (NexusRPC::CancelOperationContext context, String token) -> nil
   end

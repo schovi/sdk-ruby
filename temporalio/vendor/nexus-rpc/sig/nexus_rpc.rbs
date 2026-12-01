@@ -1,0 +1,106 @@
+module NexusRPC
+  VERSION: String
+
+  type handler_error_type = :bad_request | :unauthenticated | :unauthorized | :not_found | :resource_exhausted | :not_implemented | :unavailable | :internal | :upstream_timeout | :request_timeout | :conflict
+  type retry_behavior = :unspecified | :retryable | :non_retryable
+  type operation_state = :failed | :canceled
+
+  class HandlerError < StandardError
+    TYPES: Array[handler_error_type]
+    attr_reader type: handler_error_type | String
+    attr_reader retry_behavior: retry_behavior
+    def initialize: (handler_error_type | String type, String message, ?retry_behavior: retry_behavior) -> void
+  end
+
+  class OperationError < StandardError
+    attr_reader state: operation_state
+    def initialize: (String message, ?state: operation_state) -> void
+  end
+
+  module OperationToken
+    def self.validate: (String token) -> String
+  end
+
+  class Link
+    attr_reader url: String
+    attr_reader type: String
+    def initialize: (url: String, type: String) -> void
+  end
+
+  class OperationDefinition
+    attr_reader name: String
+    # Runtime stores arbitrary host type descriptors without inspecting them.
+    attr_reader input_type: untyped
+    attr_reader output_type: untyped
+    def initialize: (name: String, ?input_type: untyped, ?output_type: untyped) -> void
+  end
+
+  class ServiceDefinition
+    attr_reader name: String
+    attr_reader operations: Hash[String, OperationDefinition]
+    def initialize: (name: String, operations: Enumerable[OperationDefinition]) -> void
+  end
+
+  class OperationContext
+    attr_reader service: String
+    attr_reader operation: String
+    attr_reader headers: Hash[String, String]
+    attr_reader request_deadline: Time?
+    attr_reader task_cancellation: _Cancellation?
+    def initialize: (service: String, operation: String, ?headers: Hash[String, String], ?request_deadline: Time?, ?task_cancellation: _Cancellation?) -> void
+  end
+
+  class StartOperationContext < OperationContext
+    attr_reader request_id: String
+    attr_reader callback_url: String?
+    attr_reader callback_headers: Hash[String, String]
+    attr_reader inbound_links: Array[Link]
+    attr_reader outbound_links: Array[Link]
+    def initialize: (request_id: String, ?callback_url: String?, ?callback_headers: Hash[String, String], ?inbound_links: Array[Link], service: String, operation: String, ?headers: Hash[String, String], ?request_deadline: Time?, ?task_cancellation: _Cancellation?) -> void
+  end
+
+  class CancelOperationContext < OperationContext
+  end
+
+  interface _Cancellation
+    def canceled?: () -> bool
+    def canceled_reason: () -> String?
+    def check!: (?Exception error) -> void
+    def wait: () -> void
+    def add_cancel_callback: () { () -> untyped } -> Object
+    def remove_cancel_callback: (Object key) -> void
+  end
+
+  class StartOperationResultSync[Output]
+    attr_reader value: Output
+    def initialize: (Output value) -> void
+    def async?: () -> false
+  end
+
+  class StartOperationResultAsync
+    attr_reader token: String
+    def initialize: (String token) -> void
+    def async?: () -> true
+  end
+
+  interface _OperationHandler[Input, Output]
+    def start: (StartOperationContext context, Input input) -> (StartOperationResultSync[Output] | StartOperationResultAsync)
+    def cancel: (CancelOperationContext context, String token) -> void
+  end
+
+  class OperationHandler[Input, Output]
+    def start: (StartOperationContext context, Input input) -> (StartOperationResultSync[Output] | StartOperationResultAsync)
+    def cancel: (CancelOperationContext context, String token) -> void
+  end
+
+  class SyncOperationHandler[Input, Output] < OperationHandler[Input, Output]
+    def initialize: () { (StartOperationContext, Input) -> Output } -> void
+    def start: (StartOperationContext context, Input input) -> StartOperationResultSync[Output]
+  end
+
+  class ServiceHandler
+    attr_reader definition: ServiceDefinition
+    def initialize: (definition: ServiceDefinition, handlers: Hash[String | Symbol, _OperationHandler[untyped, untyped]]) -> void
+    def operation_handler: (String name) -> _OperationHandler[untyped, untyped]
+  end
+end

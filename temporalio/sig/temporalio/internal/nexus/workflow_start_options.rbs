@@ -1,0 +1,7 @@
+module Temporalio::Internal::Nexus::WorkflowStartOptions
+  type options = { request_id: String, completion_callbacks: Array[Temporalio::Api::Common::V1::Callback], links: Array[Temporalio::Api::Common::V1::Link] }
+  def self.completion_callbacks: (Array[Temporalio::Api::Common::V1::Callback] callbacks, namespace: String, workflow_id: String) -> Array[Temporalio::Api::Common::V1::Callback]
+  def self.take: () -> options?
+  def self.current: () -> options?
+  def self.with: [T] (options options) { () -> T } -> T
+end

@@ -44,7 +44,6 @@ module Temporalio
     Options = Data.define(
       :client,
       :task_queue,
-      :nexus_services,
       :activities,
       :workflows,
       :tuner,
@@ -76,7 +75,9 @@ module Temporalio
       :workflow_task_poller_behavior,
       :activity_task_poller_behavior,
       :debug_mode,
-      :disable_payload_error_limit
+      :disable_payload_error_limit,
+      :nexus_services,
+      :nexus_task_poller_behavior
     )
 
     # Options as returned from {options} for `**to_h` splat use in {initialize}. See {initialize} for details.
@@ -377,7 +378,7 @@ module Temporalio
     # @return [Options] Options for this worker which has the same attributes as {initialize}.
     attr_reader :options
 
-    # Create a new worker. At least one activity or workflow must be present.
+    # Create a new worker. At least one activity, workflow, or Nexus service must be present.
     #
     # @param client [Client] Client for this worker.
     # @param task_queue [String] Task queue for this worker.
@@ -392,8 +393,9 @@ module Temporalio
     # @param plugins [Array<Plugin>] Plugins to use for configuring workers and intercepting the running of workers. Any
     #   plugins that were set on the client that include {Plugin} will automatically be applied to the worker and
     #   should not be configured explicitly via this option. WARNING: Plugins are experimental.
-    # @param interceptors [Array<Interceptor::Activity, Interceptor::Workflow>] Interceptors specific to this worker.
-    #   Note, interceptors set on the client that include the {Interceptor::Activity} or {Interceptor::Workflow} module
+    # @param interceptors [Array<Interceptor::Activity, Interceptor::Workflow, Interceptor::Nexus>]
+    #   Interceptors specific to this worker.
+    #   Note, interceptors set on the client that include {Interceptor::Activity}, {Interceptor::Workflow}, or {Interceptor::Nexus}
     #   are automatically included here, so no need to specify them again.
     # @param identity [String, nil] Override the identity for this worker. If unset, client identity is used.
     # @param logger [Logger] Logger to override client logger with. Default is the client logger.
@@ -458,6 +460,8 @@ module Temporalio
     #   polling. Defaults to a 5-poller maximum.
     # @param activity_task_poller_behavior [PollerBehavior, nil] Specify the behavior of activity task
     #   polling. Defaults to a 5-poller maximum.
+    # @param nexus_task_poller_behavior [PollerBehavior, nil] Specify Nexus task polling behavior.
+    #   Defaults to a 5-poller maximum.
     # @param debug_mode [Boolean] If true, deadlock detection is disabled. Deadlock detection will fail workflow tasks
     #   if they block the thread for too long. This defaults to true if the `TEMPORAL_DEBUG` environment variable is
     #   `true` or `1`.
@@ -498,6 +502,7 @@ module Temporalio
       patch_activation_callback: nil,
       workflow_task_poller_behavior: nil,
       activity_task_poller_behavior: nil,
+      nexus_task_poller_behavior: nil,
       debug_mode: %w[true 1].include?(ENV['TEMPORAL_DEBUG'].to_s.downcase),
       disable_payload_error_limit: false
     )
@@ -544,6 +549,7 @@ module Temporalio
         patch_activation_callback:,
         workflow_task_poller_behavior:,
         activity_task_poller_behavior:,
+        nexus_task_poller_behavior:,
         debug_mode:,
         disable_payload_error_limit:
       ).freeze
@@ -558,7 +564,7 @@ module Temporalio
     # @!visibility private
     def _initialize_from_options
       if @options.activities.empty? && @options.workflows.empty? && @options.nexus_services.empty?
-        raise ArgumentError, 'Must have at least one activity or workflow'
+        raise ArgumentError, 'Must have at least one activity, workflow, or Nexus service'
       end
 
       if !@options.deployment_options.use_worker_versioning &&
@@ -598,6 +604,7 @@ module Temporalio
           workflow_task_poller_behavior: @options.workflow_task_poller_behavior&._to_bridge_options,
           nonsticky_to_sticky_poll_ratio: @options.nonsticky_to_sticky_poll_ratio,
           activity_task_poller_behavior: @options.activity_task_poller_behavior&._to_bridge_options,
+          nexus_task_poller_behavior: @options.nexus_task_poller_behavior&._to_bridge_options,
           enable_workflows: !@options.workflows.empty?,
           enable_local_activities: !@options.workflows.empty? && !@options.activities.empty?,
           enable_remote_activities: !@options.activities.empty? && !@options.no_remote_activities,

@@ -27,6 +27,7 @@ module Temporalio
           attr_accessor deployment_options: DeploymentOptions?
           attr_accessor plugins: Array[String]
           attr_accessor disable_payload_error_limit: bool
+          attr_accessor nexus_task_poller_behavior: (PollerBehaviorSimpleMaximum | PollerBehaviorAutoscaling)?
 
           def initialize: (
             namespace: String,
@@ -52,7 +53,8 @@ module Temporalio
             nondeterminism_as_workflow_fail_for_types: Array[String],
             deployment_options: DeploymentOptions?,
             plugins: Array[String],
-            disable_payload_error_limit: bool
+            disable_payload_error_limit: bool,
+            nexus_task_poller_behavior: (PollerBehaviorSimpleMaximum | PollerBehaviorAutoscaling)?
           ) -> void
         end
 
@@ -60,11 +62,13 @@ module Temporalio
           attr_accessor workflow_slot_supplier: TunerSlotSupplierOptions
           attr_accessor activity_slot_supplier: TunerSlotSupplierOptions
           attr_accessor local_activity_slot_supplier: TunerSlotSupplierOptions
+          attr_accessor nexus_slot_supplier: TunerSlotSupplierOptions
 
           def initialize: (
             workflow_slot_supplier: TunerSlotSupplierOptions,
             activity_slot_supplier: TunerSlotSupplierOptions,
-            local_activity_slot_supplier: TunerSlotSupplierOptions
+            local_activity_slot_supplier: TunerSlotSupplierOptions,
+            nexus_slot_supplier: TunerSlotSupplierOptions
           ) -> void
         end
 
@@ -102,7 +106,6 @@ module Temporalio
 
         def complete_activity_task: (untyped proto) -> void
 
-        def complete_nexus_task: (Api::Nexus::NexusTaskCompletion proto) -> void
 
         def complete_activity_task_in_background: (untyped proto) -> void
 

@@ -262,16 +262,19 @@ module Temporalio
       # @param workflow_slots [Integer] Maximum number of workflow task slots.
       # @param activity_slots [Integer] Maximum number of activity slots.
       # @param local_activity_slots [Integer] Maximum number of local activity slots.
+      # @param nexus_slots [Integer] Maximum number of Nexus task slots.
       # @return [Tuner] Created tuner.
       def self.create_fixed(
         workflow_slots: 100,
         activity_slots: 100,
-        local_activity_slots: 100
+        local_activity_slots: 100,
+        nexus_slots: 100
       )
         new(
           workflow_slot_supplier: SlotSupplier::Fixed.new(workflow_slots),
           activity_slot_supplier: SlotSupplier::Fixed.new(activity_slots),
-          local_activity_slot_supplier: SlotSupplier::Fixed.new(local_activity_slots)
+          local_activity_slot_supplier: SlotSupplier::Fixed.new(local_activity_slots),
+          nexus_slot_supplier: SlotSupplier::Fixed.new(nexus_slots)
         )
       end
 
@@ -286,13 +289,15 @@ module Temporalio
       # @param activity_options [ResourceBasedSlotOptions] Resource-based options for activity slot supplier.
       # @param local_activity_options [ResourceBasedSlotOptions] Resource-based options for local activity slot
       #   supplier.
+      # @param nexus_options [ResourceBasedSlotOptions] Resource-based options for Nexus slot supplier.
       # @return [Tuner] Created tuner.
       def self.create_resource_based(
         target_memory_usage:,
         target_cpu_usage:,
         workflow_options: ResourceBasedSlotOptions.new(min_slots: 5, max_slots: 500, ramp_throttle: 0.0),
         activity_options: ResourceBasedSlotOptions.new(min_slots: 1, max_slots: 500, ramp_throttle: 0.05),
-        local_activity_options: ResourceBasedSlotOptions.new(min_slots: 1, max_slots: 500, ramp_throttle: 0.05)
+        local_activity_options: ResourceBasedSlotOptions.new(min_slots: 1, max_slots: 500, ramp_throttle: 0.05),
+        nexus_options: ResourceBasedSlotOptions.new(min_slots: 1, max_slots: 500, ramp_throttle: 0.05)
       )
         tuner_options = ResourceBasedTunerOptions.new(target_memory_usage:, target_cpu_usage:)
         new(
@@ -304,6 +309,9 @@ module Temporalio
           ),
           local_activity_slot_supplier: SlotSupplier::ResourceBased.new(
             tuner_options:, slot_options: local_activity_options
+          ),
+          nexus_slot_supplier: SlotSupplier::ResourceBased.new(
+            tuner_options:, slot_options: nexus_options
           )
         )
       end
@@ -317,14 +325,18 @@ module Temporalio
       # @return [SlotSupplier] Slot supplier for local activities.
       attr_reader :local_activity_slot_supplier
 
+      # @return [SlotSupplier] Slot supplier for Nexus tasks.
+      attr_reader :nexus_slot_supplier
+
       # @return [ThreadPool, nil] Thread pool for custom slot suppliers.
       attr_reader :custom_slot_supplier_thread_pool
 
-      # Create a tuner from 3 slot suppliers.
+      # Create a tuner from task slot suppliers.
       #
       # @param workflow_slot_supplier [SlotSupplier] Slot supplier for workflows.
       # @param activity_slot_supplier [SlotSupplier] Slot supplier for activities.
       # @param local_activity_slot_supplier [SlotSupplier] Slot supplier for local activities.
+      # @param nexus_slot_supplier [SlotSupplier] Slot supplier for Nexus tasks.
       # @param custom_slot_supplier_thread_pool [ThreadPool, nil] Thread pool to make all custom slot supplier calls on.
       #   If there are no custom slot suppliers, this parameter is ignored. Technically users may set this to nil which
       #   will not use a thread pool to make slot supplier calls, but that is dangerous and not advised because even the
@@ -333,11 +345,13 @@ module Temporalio
         workflow_slot_supplier:,
         activity_slot_supplier:,
         local_activity_slot_supplier:,
+        nexus_slot_supplier: SlotSupplier::Fixed.new(100),
         custom_slot_supplier_thread_pool: ThreadPool.default
       )
         @workflow_slot_supplier = workflow_slot_supplier
         @activity_slot_supplier = activity_slot_supplier
         @local_activity_slot_supplier = local_activity_slot_supplier
+        @nexus_slot_supplier = nexus_slot_supplier
         @custom_slot_supplier_thread_pool = custom_slot_supplier_thread_pool
       end
 
@@ -346,7 +360,8 @@ module Temporalio
         Internal::Bridge::Worker::TunerOptions.new(
           workflow_slot_supplier: workflow_slot_supplier._to_bridge_options(self),
           activity_slot_supplier: activity_slot_supplier._to_bridge_options(self),
-          local_activity_slot_supplier: local_activity_slot_supplier._to_bridge_options(self)
+          local_activity_slot_supplier: local_activity_slot_supplier._to_bridge_options(self),
+          nexus_slot_supplier: nexus_slot_supplier._to_bridge_options(self)
         )
       end
     end

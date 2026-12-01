@@ -16,7 +16,8 @@ Gem::Specification.new do |spec|
   spec.metadata['source_code_uri'] = 'https://github.com/temporalio/sdk-ruby'
 
   spec.files = Dir['lib/**/*.rb', 'sig/**/*.rbs', 'rbi/**/*.rbi', 'LICENSE', 'README.md', 'Cargo.*',
-                   'temporalio.gemspec', 'Gemfile', 'Rakefile', '.yardopts']
+                   'temporalio.gemspec', 'Gemfile', 'Rakefile', '.yardopts',
+                   'vendor/nexus-rpc/**/*.{rb,rbs,md,gemspec}', 'vendor/nexus-rpc/LICENSE']
 
   spec.bindir = 'exe'
   spec.executables = spec.files.grep(%r{\Aexe/}) { |f| File.basename(f) }

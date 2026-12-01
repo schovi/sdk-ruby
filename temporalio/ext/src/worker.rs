@@ -214,7 +214,7 @@ impl Worker {
                     .as_ref()
                     .expect("Unable to borrow")
                     .clone();
-                let mut streams = Vec::with_capacity(2);
+                let mut streams = Vec::with_capacity(3);
                 if worker_ref.activity {
                     streams.push(Self::stream_poll(
                         worker.clone(),
@@ -238,9 +238,9 @@ impl Worker {
         let mut worker_stream = stream::select_all(worker_streams);
 
         // Continually call the callback with the worker and the result. The result can either be:
-        // * [worker index, :activity/:workflow, bytes] - poll success
-        // * [worker index, :activity/:workflow, error] - poll fail
-        // * [worker index, :activity/:workflow, nil] - worker shutdown
+        // * [worker index, :activity/:workflow/:nexus, bytes] - poll success
+        // * [worker index, :activity/:workflow/:nexus, error] - poll fail
+        // * [worker index, :activity/:workflow/:nexus, nil] - worker shutdown
         // * [nil, nil, nil] - all pollers done
         let callback = Arc::new(AsyncCallback::from_queue(queue));
         let complete_callback = callback.clone();
@@ -559,6 +559,12 @@ fn build_config(options: Struct, runtime_handle: &RuntimeHandle) -> Result<Worke
                 .map(extract_poller_behavior)
                 .transpose()?,
         )
+        .maybe_nexus_task_poller_behavior(
+            options
+                .child(id!("nexus_task_poller_behavior"))?
+                .map(extract_poller_behavior)
+                .transpose()?,
+        )
         .task_types(WorkerTaskTypes {
             enable_workflows: options.member(id!("enable_workflows"))?,
             enable_local_activities: options.member(id!("enable_local_activities"))?,
@@ -656,11 +662,20 @@ fn build_tuner(options: Struct, runtime_handle: &RuntimeHandle) -> Result<TunerH
         runtime_handle,
     )?;
 
+    let (nexus_slot_options, resource_slot_options) = build_tuner_slot_options(
+        options
+            .child(id!("nexus_slot_supplier"))?
+            .ok_or_else(|| error!("Missing Nexus slot options"))?,
+        resource_slot_options,
+        runtime_handle,
+    )?;
+
     TunerHolderOptions::builder()
         .maybe_resource_based_config(resource_slot_options.map(ResourceBasedTunerConfig::Options))
         .workflow_slot_options(workflow_slot_options)
         .activity_slot_options(activity_slot_options)
         .local_activity_slot_options(local_activity_slot_options)
+        .nexus_slot_options(nexus_slot_options)
         .build()
         .map_err(|err| error!("Failed building tuner options: {}", err))?
         .build_tuner_holder()
@@ -677,7 +692,7 @@ fn build_tuner_slot_options<SK: SlotKind + Send + Sync + 'static>(
     } else if let Some(resource) = options.child(id!("resource_based"))? {
         build_tuner_resource_options(resource, prev_slots_options)
     } else if let Some(custom) = options.member::<Option<Value>>(id!("custom"))? {
-        build_custom_slot_supplier(custom, runtime_handle).map(|v| (v, None))
+        build_custom_slot_supplier(custom, runtime_handle).map(|v| (v, prev_slots_options))
     } else {
         Err(error!(
             "Slot supplier must be fixed size, resource based, or custom"

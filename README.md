@@ -62,6 +62,13 @@ Also see:
     - [Activity Worker Shutdown](#activity-worker-shutdown)
     - [Activity Concurrency and Executors](#activity-concurrency-and-executors)
     - [Activity Testing](#activity-testing)
+    - [Standalone Activities](#standalone-activities)
+  - [Nexus Handlers](#nexus-handlers)
+    - [Fork Installation](#fork-installation)
+    - [Registering Services](#registering-services)
+    - [Workflow-backed Operations](#workflow-backed-operations)
+    - [Handler Context and Errors](#handler-context-and-errors)
+    - [Concurrency and Shutdown](#concurrency-and-shutdown)
   - [Telemetry](#telemetry)
     - [Metrics](#metrics)
     - [OpenTelemetry Tracing](#opentelemetry-tracing)
@@ -72,12 +79,14 @@ Also see:
   - [Forking](#forking)
   - [Ractors](#ractors)
   - [Platform Support](#platform-support)
+  - [FIPS Compliance (Experimental)](#fips-compliance-experimental)
   - [Migration from Coinbase Ruby SDK](#migration-from-coinbase-ruby-sdk)
 - [Development](#development)
   - [Build](#build)
     - [Build Platform-specific Gem](#build-platform-specific-gem)
   - [Testing](#testing)
   - [Code Formatting and Type Checking](#code-formatting-and-type-checking)
+  - [Type Signatures (Experimental)](#type-signatures-experimental)
   - [Proto Generation](#proto-generation)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
@@ -1149,6 +1158,130 @@ else
   # info.activity_run_id is set; workflow_* fields are nil
 end
 ```
+
+### Nexus Handlers
+
+This fork adds experimental Nexus operation handlers. Register `NexusRPC::ServiceHandler` instances with
+`Worker.new(nexus_services: [...])`. The worker polls Nexus tasks only when services are registered.
+
+#### Fork Installation
+
+The SDK development `Gemfile` uses the committed `temporalio/vendor/nexus-rpc` snapshot.
+A clean recursive clone can run `bundle install` from `temporalio/` without `NEXUS_RPC_PATH` or a sibling repository.
+Bundler resolves the unpublished `nexus-rpc` dependency from that snapshot instead of RubyGems.
+See [the snapshot origin](temporalio/vendor/nexus-rpc/ORIGIN.md).
+
+Applications using private mirrors must explicitly pin both gems in their own `Gemfile`:
+
+```ruby
+gem 'nexus-rpc',
+    git: 'https://git.example.invalid/your-team/nexus-rpc-ruby.git',
+    ref: 'REPLACE_WITH_RPC_COMMIT_SHA'
+
+gem 'temporalio',
+    git: 'https://git.example.invalid/your-team/sdk-ruby.git',
+    ref: 'REPLACE_WITH_SDK_COMMIT_SHA',
+    glob: 'temporalio/*.gemspec',
+    submodules: true
+```
+
+Replace the placeholder URLs with private mirrors and use full commit SHAs.
+Bundler does not use a dependency's development `Gemfile` when resolving an application's dependencies.
+The explicit `nexus-rpc` git source prevents lookup of the unpublished gem on RubyGems.
+Git installs require the native build prerequisites described in [Build](#build).
+The `1.11.0.nexus.1` version distinguishes this fork from the upstream release.
+
+#### Registering Services
+
+```ruby
+require 'temporalio/nexus'
+require 'temporalio/worker'
+
+client = Temporalio::Client.connect('localhost:7233', 'my-namespace')
+definition = NexusRPC::ServiceDefinition.new(
+  name: 'Echo',
+  operations: [NexusRPC::OperationDefinition.new(name: 'echo', input_type: String, output_type: String)]
+)
+service = NexusRPC::ServiceHandler.new(
+  definition: definition,
+  handlers: { echo: NexusRPC::SyncOperationHandler.new { |_context, input| input } }
+)
+worker = Temporalio::Worker.new(client: client, task_queue: 'nexus-queue', nexus_services: [service])
+worker.run(shutdown_signals: ['SIGINT'])
+```
+
+Configure a Nexus endpoint that targets this worker's namespace and task queue before calling the service.
+The worker uses the client data converter with the operation's input and output hints.
+Default converters ignore those hints; custom converters can use them.
+
+A handler's `start(context, input)` returns a value, `StartOperationResultSync`, or `StartOperationResultAsync`.
+The async result contains an accepted operation token. Operation cancellation calls `cancel(context, token)`.
+The application owns asynchronous completion unless it uses the workflow helper below.
+
+#### Workflow-backed Operations
+
+Use a block to choose the backing workflow, business ID, and start options:
+
+```ruby
+handler = Temporalio::Nexus::WorkflowRunOperationHandler.new do |context, input|
+  context.start_workflow(
+    MyWorkflow,
+    input,
+    id: "order-#{input.fetch('order_id')}",
+    execution_timeout: 300
+  )
+end
+```
+
+Put this handler in the service's `handlers` map. Register `MyWorkflow` on the handler worker's task queue,
+or pass `task_queue:` to `context.start_workflow` for a different worker.
+The context accepts the remaining `Client#start_workflow` options, including search attributes and workflow ID policies.
+The helper uses the Nexus request ID to deduplicate starts; the block supplies the workflow ID.
+It attaches supported inbound workflow-event links to the workflow start and completion callback.
+Invalid or unsupported links are logged and skipped.
+
+The workflow's completion callback completes the Nexus operation. The handler returns an opaque workflow operation token.
+Operation cancellation targets the workflow ID across continued runs. A missing workflow counts as canceled.
+The helper uses the current worker client, including replacements made with `worker.client=`.
+
+#### Handler Context and Errors
+
+Handlers receive a Temporal context. `Temporalio::Nexus::Context.current` returns that context during start and cancel calls.
+The context exposes `client`, `namespace`, `task_queue`, `endpoint`, `logger`, and `metric_meter`.
+It also exposes request headers, service and operation names, and an optional `Time` in `request_deadline`.
+Start contexts include the request ID, callback information, inbound links, and a mutable `outbound_links` array.
+
+* `NexusRPC::HandlerError` describes request failures. The SDK sends uppercase error types and preserves exception causes and backtraces.
+* `NexusRPC::OperationError` ends an operation with state `:failed` or `:canceled`.
+* `Temporalio::Error::ApplicationError` with `non_retryable: true` produces a non-retryable handler failure.
+* Invalid input payloads produce non-retryable `BAD_REQUEST` failures. Other unexpected exceptions produce retryable `INTERNAL` failures.
+
+Client and worker interceptors that include `Temporalio::Worker::Interceptor::Nexus` wrap start and cancel calls.
+`Temporalio::Contrib::OpenTelemetry::TracingInterceptor` creates incoming handler spans when configured on either client or worker.
+
+#### Concurrency and Shutdown
+
+Handlers run concurrently on the shared `Temporalio::Worker::ThreadPool`.
+Configure Nexus task slots and pollers separately:
+
+```ruby
+worker = Temporalio::Worker.new(
+  client: client,
+  task_queue: 'nexus-queue',
+  nexus_services: [service],
+  tuner: Temporalio::Worker::Tuner.create_fixed(nexus_slots: 24),
+  nexus_task_poller_behavior: Temporalio::Worker::PollerBehavior::SimpleMaximum.new(2)
+)
+```
+
+The fixed tuner defaults to 100 Nexus slots. Resource-based tuners accept `nexus_options:`.
+A custom tuner accepts `nexus_slot_supplier:` and receives slot type `:nexus`.
+
+Request timeout and worker shutdown signal `context.task_cancellation`.
+Handlers can call `wait`, `canceled?`, or `check!`; cancellation does not interrupt their threads automatically.
+Cancel callbacks run outside the task registry mutex. The worker logs callback errors and continues processing tasks.
+The worker tracks tasks before dispatch and waits for handlers and completion submissions before finalizing shutdown.
+Handlers that ignore cancellation can delay shutdown indefinitely.
 
 ### Telemetry
 

@@ -21,6 +21,7 @@ require 'temporalio/common_enums'
 require 'temporalio/converters'
 require 'temporalio/error'
 require 'temporalio/internal/client/implementation'
+require 'temporalio/internal/nexus/workflow_start_options'
 require 'temporalio/priority'
 require 'temporalio/retry_policy'
 require 'temporalio/runtime'
@@ -313,9 +314,6 @@ module Temporalio
     #   workflow definition has arg hints, those are used by default.
     # @param result_hint [Object, nil] Overrides converter hint for result if any. If unset/nil and the workflow
     #   definition has result hint, it is used by default.
-    # @param completion_callbacks [Array<Api::Common::V1::Callback>] Callbacks invoked when the workflow completes.
-    # @param links [Array<Api::Common::V1::Link>] Links attached to the workflow start event.
-    # @param request_id [String, nil] Idempotency key. Defaults to a generated UUID.
     # @param rpc_options [RPCOptions, nil] Advanced RPC options.
     #
     # @return [WorkflowHandle] A workflow handle to the started workflow.
@@ -343,14 +341,12 @@ module Temporalio
       priority: Priority.default,
       arg_hints: nil,
       result_hint: nil,
-      completion_callbacks: [],
-      links: [],
-      request_id: nil,
       rpc_options: nil
     )
       # Take hints from definition if there is a definition
       workflow, defn_arg_hints, defn_result_hint =
         Workflow::Definition._workflow_type_and_hints_from_workflow_parameter(workflow)
+      nexus_options = Internal::Nexus::WorkflowStartOptions.take
       @impl.start_workflow(Interceptor::StartWorkflowInput.new(
                              workflow:,
                              args:,
@@ -374,9 +370,9 @@ module Temporalio
                              priority:,
                              arg_hints: arg_hints || defn_arg_hints,
                              result_hint: result_hint || defn_result_hint,
-                             completion_callbacks:,
-                             links:,
-                             request_id:,
+                             completion_callbacks: nexus_options&.fetch(:completion_callbacks, []) || [],
+                             links: nexus_options&.fetch(:links, []) || [],
+                             request_id: nexus_options&.fetch(:request_id, nil),
                              rpc_options:
                            ))
     end

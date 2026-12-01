@@ -1,3 +1,10 @@
 class ClientNexusStartTest < Test
+  class NestedStartInterceptor
+    include Temporalio::Client::Interceptor
+    class Outbound < Temporalio::Client::Interceptor::Outbound
+      @client: Temporalio::Client
+      attr_writer client: Temporalio::Client
+    end
+  end
   def capture_start: (**untyped options) -> Temporalio::Api::WorkflowService::V1::StartWorkflowExecutionRequest
 end

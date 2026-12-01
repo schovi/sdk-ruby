@@ -2,7 +2,7 @@ module Temporalio
   module Internal
     module Worker
       class NexusWorker
-        class HandlerInbound
+        class HandlerInbound < Temporalio::Worker::Interceptor::Nexus::Inbound
           @handler: NexusRPC::_OperationHandler[Object?, Object?]
           def initialize: (NexusRPC::_OperationHandler[Object?, Object?] handler) -> void
           include Temporalio::Worker::Interceptor::Nexus::_Inbound
@@ -13,12 +13,19 @@ module Temporalio
         @tasks: Hash[String, Proc]
         def finish_task: (String token) -> void
         def wait_all_complete: () -> void
+        class TaskCancellation < Cancellation
+          @logger: Logger
+          def initialize: (Logger logger) -> void
+        end
+        def complete_task: (Bridge::Api::Nexus::NexusTask task, Cancellation cancellation, ?response: Api::Nexus::V1::Response?, ?error: Exception?) -> void
+        def handler_error: (Exception error) -> Exception
+        def inbound_links: (Enumerable[Api::Nexus::V1::Link] links) -> Array[NexusRPC::Link]
         @worker: Temporalio::Worker
         @services: Hash[String, NexusRPC::ServiceHandler]
         def initialize: (Temporalio::Worker worker) -> void
         def handle_task: (String bytes) -> void
-        def execute_task: (String bytes, ?Cancellation cancellation) -> void
-        def dispatch: (Api::Nexus::V1::Request request, ?Cancellation cancellation) -> Api::Nexus::V1::Response
+        def execute_task: (Bridge::Api::Nexus::NexusTask task, Cancellation cancellation) -> void
+        def dispatch: (Api::Nexus::V1::Request request, ?Cancellation cancellation, ?request_deadline: Time?, ?endpoint: String) -> Api::Nexus::V1::Response
       end
     end
   end

@@ -67,11 +67,9 @@ class WorkerNexusHooksTest < Test
         name: 'echo', operations: [NexusRPC::OperationDefinition.new(name: 'echo')]
       ), handlers: { 'echo' => handler }
     )
-    worker = Struct.new(:options, :client).new(
-      Struct.new(:nexus_services, :interceptors).new([service], interceptors),
-      Struct.new(:data_converter).new(Temporalio::Converters::DataConverter.default)
-    )
-    SigApplicator.suppress_errors { Temporalio::Internal::Worker::NexusWorker.new(worker) }
+    worker = Temporalio::Worker.new(client: env.client, task_queue: SecureRandom.uuid,
+                                    nexus_services: [service], interceptors: interceptors)
+    Temporalio::Internal::Worker::NexusWorker.new(worker)
   end
 
   def request(method, headers = {})
@@ -130,7 +128,7 @@ class WorkerNexusHooksTest < Test
           end
           assert_same context, OpenTelemetry::Context.current
           span = exporter.finished_spans.last
-          prefix = method == :start_operation ? 'RunStartNexusOperation' : 'RunCancelNexusOperation'
+          prefix = method == :start_operation ? 'RunStartNexusOperationHandler' : 'RunCancelNexusOperationHandler'
           assert_equal "#{prefix}:echo/echo", span.name
           assert_equal parent.context.span_id, span.parent_span_id
           assert_equal parent.context.trace_id, span.trace_id

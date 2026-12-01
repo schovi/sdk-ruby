@@ -17,7 +17,7 @@ class Temporalio::Worker
       activity_executors: T::Hash[Symbol, Temporalio::Worker::ActivityExecutor],
       workflow_executor: Temporalio::Worker::WorkflowExecutor,
       plugins: T::Array[Temporalio::Worker::Plugin],
-      interceptors: T::Array[T.any(Temporalio::Worker::Interceptor::Activity, Temporalio::Worker::Interceptor::Workflow)],
+      interceptors: T::Array[T.any(Temporalio::Worker::Interceptor::Activity, Temporalio::Worker::Interceptor::Workflow, Temporalio::Worker::Interceptor::Nexus)],
       identity: T.nilable(String),
       logger: Logger,
       max_cached_workflows: Integer,
@@ -41,6 +41,7 @@ class Temporalio::Worker
       patch_activation_callback: T.nilable(T.proc.params(input: Temporalio::Worker::PatchActivationInput).returns(T::Boolean)),
       workflow_task_poller_behavior: T.nilable(Temporalio::Worker::PollerBehavior),
       activity_task_poller_behavior: T.nilable(Temporalio::Worker::PollerBehavior),
+      nexus_task_poller_behavior: T.nilable(Temporalio::Worker::PollerBehavior),
       debug_mode: T::Boolean,
       disable_payload_error_limit: T::Boolean
     ).void
@@ -79,6 +80,7 @@ class Temporalio::Worker
     patch_activation_callback: T.unsafe(nil),
     workflow_task_poller_behavior: T.unsafe(nil),
     activity_task_poller_behavior: T.unsafe(nil),
+    nexus_task_poller_behavior: T.unsafe(nil),
     debug_mode: T.unsafe(nil),
     disable_payload_error_limit: T.unsafe(nil)
   ); end
@@ -190,7 +192,7 @@ class Temporalio::Worker::Options < ::Data
   sig { returns(T::Array[Temporalio::Worker::Plugin]) }
   def plugins; end
 
-  sig { returns(T::Array[T.any(Temporalio::Worker::Interceptor::Activity, Temporalio::Worker::Interceptor::Workflow)]) }
+  sig { returns(T::Array[T.any(Temporalio::Worker::Interceptor::Activity, Temporalio::Worker::Interceptor::Workflow, Temporalio::Worker::Interceptor::Nexus)]) }
   def interceptors; end
 
   sig { returns(T.nilable(String)) }
@@ -258,6 +260,9 @@ class Temporalio::Worker::Options < ::Data
 
   sig { returns(T.nilable(Temporalio::Worker::PollerBehavior)) }
   def activity_task_poller_behavior; end
+
+  sig { returns(T.nilable(Temporalio::Worker::PollerBehavior)) }
+  def nexus_task_poller_behavior; end
 
   sig { returns(Temporalio::Worker::DeploymentOptions) }
   def deployment_options; end

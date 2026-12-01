@@ -30,13 +30,15 @@ module Temporalio
           :nondeterminism_as_workflow_fail_for_types,
           :deployment_options,
           :plugins,
-          :disable_payload_error_limit
+          :disable_payload_error_limit,
+          :nexus_task_poller_behavior
         )
 
         TunerOptions = Struct.new(
           :workflow_slot_supplier,
           :activity_slot_supplier,
-          :local_activity_slot_supplier
+          :local_activity_slot_supplier,
+          :nexus_slot_supplier
         )
 
         TunerSlotSupplierOptions = Struct.new(
@@ -93,13 +95,6 @@ module Temporalio
           async_complete_activity_task(proto.to_proto, queue)
           result = queue.pop
           raise result if result.is_a?(Exception)
-        end
-
-        def complete_nexus_task(proto)
-          queue = Queue.new
-          async_complete_nexus_task(proto.to_proto, queue)
-          result = queue.pop
-          raise result.first if result.first.is_a?(Exception)
         end
 
         def complete_activity_task_in_background(proto)

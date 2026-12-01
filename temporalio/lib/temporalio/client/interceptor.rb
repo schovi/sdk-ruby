@@ -19,9 +19,6 @@ module Temporalio
 
       # Input for {Outbound.start_workflow}.
       StartWorkflowInput = Data.define(
-        :completion_callbacks,
-        :links,
-        :request_id,
         :workflow,
         :args,
         :workflow_id,
@@ -44,8 +41,15 @@ module Temporalio
         :arg_hints,
         :result_hint,
         :headers,
-        :rpc_options
-      )
+        :rpc_options,
+        :completion_callbacks,
+        :links,
+        :request_id
+      ) do
+        def initialize(completion_callbacks: [], links: [], request_id: nil, **options)
+          super(**options, completion_callbacks: completion_callbacks, links: links, request_id: request_id)
+        end
+      end
 
       # Input for {Outbound.start_update_with_start_workflow}.
       StartUpdateWithStartWorkflowInput = Data.define(

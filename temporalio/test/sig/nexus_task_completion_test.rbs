@@ -1,0 +1,12 @@
+class NexusTaskCompletionTest < Test
+  class BrokenDataConverter < Temporalio::Converters::DataConverter
+  end
+
+  def with_dispatcher: (
+    NexusRPC::_OperationHandler[untyped, untyped] handler,
+    ?data_converter: Temporalio::Converters::DataConverter,
+    ?bridge_error: Exception?
+  ) { (Temporalio::Internal::Worker::NexusWorker, Queue[Temporalio::Internal::Bridge::Api::Nexus::NexusTaskCompletion], StringIO) -> void } -> void
+  def start_request: () -> Temporalio::Api::Nexus::V1::Request
+  def task_for: (?request: Temporalio::Api::Nexus::V1::Request, ?token: String) -> Temporalio::Internal::Bridge::Api::Nexus::NexusTask
+end

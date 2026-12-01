@@ -4,6 +4,7 @@ module Temporalio
       def intercept_client: (Outbound next_interceptor) -> Outbound
 
       class StartWorkflowInput
+        def with: (?workflow_id: String) -> StartWorkflowInput
         attr_reader completion_callbacks: Array[Api::Common::V1::Callback]
         attr_reader links: Array[Api::Common::V1::Link]
         attr_reader request_id: String?
@@ -32,9 +33,9 @@ module Temporalio
         attr_reader rpc_options: RPCOptions?
 
         def initialize: (
-          completion_callbacks: Array[Api::Common::V1::Callback],
-          links: Array[Api::Common::V1::Link],
-          request_id: String?,
+          ?completion_callbacks: Array[Api::Common::V1::Callback],
+          ?links: Array[Api::Common::V1::Link],
+          ?request_id: String?,
           workflow: String,
           args: Array[Object?],
           workflow_id: String,
