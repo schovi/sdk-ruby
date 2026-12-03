@@ -10,8 +10,10 @@ Gem::Specification.new do |spec|
   spec.authors = ['David Schovanec']
   spec.email = ['david@schovi.cz']
   spec.license = 'MIT'
-  spec.homepage = 'https://github.com/nexus-rpc/api'
+  spec.homepage = 'https://github.com/schovi/nexus-sdk-ruby'
   spec.metadata = {
+    'source_code_uri' => 'https://github.com/schovi/nexus-sdk-ruby',
+    'changelog_uri' => 'https://github.com/schovi/nexus-sdk-ruby/blob/main/CHANGELOG.md',
     'documentation_uri' => 'https://github.com/nexus-rpc/api/blob/main/SPEC.md',
     'rubygems_mfa_required' => 'true'
   }

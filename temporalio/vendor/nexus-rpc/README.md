@@ -1,5 +1,13 @@
 # nexus-rpc
 
+> **Experimental.** This is a first Ruby implementation of the [Nexus RPC](https://github.com/nexus-rpc/api) SDK, built alongside Nexus handler support for [temporalio/sdk-ruby](https://github.com/temporalio/sdk-ruby) ([#232](https://github.com/temporalio/sdk-ruby/issues/232)). It is intended to be transferred to the [nexus-rpc](https://github.com/nexus-rpc) GitHub organization next to the other Nexus SDKs.
+>
+> It is not published to RubyGems yet. Use it via git:
+>
+> ```ruby
+> gem 'nexus-rpc', git: 'https://github.com/schovi/nexus-sdk-ruby', ref: '<commit>'
+> ```
+
 Pure Ruby Nexus service definitions and handler contracts. Requires Ruby 3.2 or later.
 
 ```ruby
